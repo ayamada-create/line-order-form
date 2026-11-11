@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ご注文フォーム</title>
+  <!-- LIFF SDK -->
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --green: #06C755;
+      --dark-green: #05a847;
+      --light-green: #e8f9ed;
+      --gray: #6c757d;
+      --light-gray: #f5f5f5;
+      --border: #ddd;
+      --danger: #dc3545;
+      --text: #333;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic Pro', 'メイリオ', sans-serif;
+      background: #f0f0f0;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .app-header {
+      background: var(--green);
+      color: #fff;
+      padding: 14px 16px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    }
+    /* ステップインジケーター */
+    .step-indicator {
+      background: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .step-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+    .step-dot.active { background: var(--green); transform: scale(1.3); }
+    .step-dot.done { background: var(--dark-green); }
+    .step-label {
+      font-size: 15px;
+      color: var(--gray);
+      text-align: center;
+      padding: 6px 16px 0;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+    /* カード */
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      margin: 14px;
+      padding: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: var(--green);
+      border-left: 4px solid var(--green);
+      padding-left: 10px;
+      margin-bottom: 14px;
+    }
+    /* フォーム要素 */
+    label { display: block; font-size: 15px; color: var(--gray); margin-bottom: 4px; }
+    label span.req { color: var(--danger); margin-left: 4px; }
+    input[type="text"],
+    input[type="tel"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 17px;
+      color: var(--text);
+      background: #fff;
+      appearance: none;
+      -webkit-appearance: none;
+      margin-bottom: 14px;
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23999' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+    textarea { height: 90px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--green);
+      box-shadow: 0 0 0 2px rgba(6,199,85,0.15);
+    }
+    .field-group { margin-bottom: 4px; }
+    /* 商品カード */
+    .product-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .product-item:last-child { border-bottom: none; }
+    .product-info { flex: 1; }
+    .product-name { font-size: 17px; font-weight: bold; }
+    .product-price { font-size: 16px; color: var(--green); margin-top: 2px; }
+    .product-qty { width: 80px; margin: 0 0 0 12px; }
+    /* 合計バー */
+    .total-bar {
+      background: var(--light-green);
+      border: 1px solid #aee6c2;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 12px;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+    .total-row.grand {
+      font-size: 19px;
+      font-weight: bold;
+      color: var(--dark-green);
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #aee6c2;
+    }
+    /* 決済方法 */
+    .payment-option {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .payment-option.selected {
+      border-color: var(--green);
+      background: var(--light-green);
+    }
+    .payment-option input[type="radio"] { display: none; }
+    .card-type-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      color: var(--text);
+      padding: 10px 4px;
+      cursor: pointer;
+    }
+    .card-type-option input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--green); }
+    .payment-title { font-size: 17px; font-weight: bold; }
+    .payment-desc { font-size: 14px; color: var(--gray); margin-top: 4px; }
+    .warning-box {
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      color: #795548;
+      margin-top: 8px;
+    }
+    /* 届け先 */
+    .address-option {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .address-option.selected {
+      border-color: var(--green);
+      background: var(--light-green);
+    }
+    .address-option input[type="radio"] { display: none; }
+    /* 確認画面 */
+    .confirm-section { margin-bottom: 16px; }
+    .confirm-label { font-size: 14px; color: var(--gray); }
+    .confirm-value { font-size: 17px; font-weight: bold; margin-top: 2px; }
+    .confirm-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid #f5f5f5;
+      font-size: 16px;
+    }
+    .confirm-row:last-child { border-bottom: none; }
+    /* ボタン */
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 24px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn:active { opacity: 0.8; }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-secondary {
+      background: #fff;
+      color: var(--gray);
+      border: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    .btn-confirm { background: #ff6b00; color: #fff; }
+    .btn-area { padding: 6px 14px 28px; }
+    /* ページ管理 */
+    .page { display: none; }
+    .page.active { display: block; }
+    /* 完了画面 */
+    .complete-icon {
+      text-align: center;
+      font-size: 64px;
+      margin: 20px 0 10px;
+    }
+    .complete-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      color: var(--green);
+    }
+    .complete-desc {
+      text-align: center;
+      font-size: 14px;
+      color: var(--gray);
+      margin-top: 10px;
+      line-height: 1.7;
+    }
+    /* エラー */
+    .error-msg {
+      color: var(--danger);
+      font-size: 12px;
+      margin-top: -10px;
+      margin-bottom: 8px;
+    }
+    .loading {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--gray);
+      font-size: 14px;
+    }
+    .spinner {
+      display: inline-block;
+      width: 36px; height: 36px;
+      border: 3px solid #ddd;
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .bank-info {
+      background: var(--light-green);
+      border: 1px solid #aee6c2;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.8;
+      margin-top: 10px;
+    }
+    .bank-info h4 { color: var(--dark-green); margin-bottom: 6px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="app-header">🛒 ご注文フォーム</div>
+
+<!-- ステップインジケーター -->
+<div class="step-indicator" id="stepIndicator">
+  <div class="step-dot active" id="dot0"></div>
+  <div class="step-dot" id="dot1"></div>
+  <div class="step-dot" id="dot2"></div>
+  <div class="step-dot" id="dot3"></div>
+  <div class="step-dot" id="dot4"></div>
+</div>
+<div class="step-label" id="stepLabel">STEP 1 / 5 ： 注文者の情報</div>
+
+<!-- ============ PAGE 1: 注文者の情報 ============ -->
+<div class="page active" id="page1">
+  <div class="card">
+    <div class="card-title">👤 注文者の情報</div>
+
+    <div class="field-group">
+      <label>会員番号 <span class="req">*</span></label>
+      <input type="text" id="memberNo" placeholder="例：12345" />
+      <div class="error-msg" id="err-memberNo"></div>
+    </div>
+
+    <div class="field-group">
+      <label>お名前（漢字） <span class="req">*</span></label>
+      <input type="text" id="memberName" placeholder="例：山田 太郎" />
+      <div class="error-msg" id="err-memberName"></div>
+    </div>
+
+    <div class="field-group">
+      <label>ログイン中のLINEアカウント（自動取得）</label>
+      <input type="text" id="lineIdDisplay" placeholder="取得中..." readonly
+        style="background:#f5f5f5; color:var(--gray);" />
+      <div style="font-size:12px;color:var(--gray);margin-top:-10px;margin-bottom:14px;">
+        ご自身（または代理でご注文される場合はご自身）のLINEアカウントで間違いないかご確認ください。
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-area">
+    <button class="btn btn-primary" onclick="goPage2()">次へ：商品選択　→</button>
+  </div>
+</div>
+
+<!-- ============ PAGE 2: 商品選択 ============ -->
+<div class="page" id="page2">
+  <div class="card">
+    <div class="card-title">🛍 商品選択</div>
+
+    <!-- 商品1 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">カラダリケア</div>
+        <div class="product-price">¥13,930（税込）</div>
+      </div>
+      <select class="product-qty" id="qty0" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+
+    <!-- 商品2 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">カンカカプセル 1セット（2袋）</div>
+        <div class="product-price">¥13,930（税込）</div>
+      </div>
+      <select class="product-qty" id="qty1" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+
+    <!-- 商品3 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">カンカカプセル 単品</div>
+        <div class="product-price">¥7,500（税込）</div>
+        <div style="font-size:11px;color:var(--gray);">※最大1点まで</div>
+      </div>
+      <select class="product-qty" id="qty2" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option>
+      </select>
+    </div>
+
+    <!-- 商品4 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">リッチジェル</div>
+        <div class="product-price">¥13,930（税込）</div>
+      </div>
+      <select class="product-qty" id="qty3" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+
+  </div>
+
+  <!-- 販促品カード -->
+  <div class="card">
+    <div class="card-title">🎁 販促品</div>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:12px;">※販促品のみのご注文の場合も送料¥890が発生します</div>
+
+    <!-- 販促品1 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">会員登録申請書</div>
+        <div class="product-price">¥100</div>
+      </div>
+      <select class="product-qty" id="pqty0" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="10">10</option><option value="20">20</option><option value="30">30</option>
+        <option value="40">40</option><option value="50">50</option><option value="60">60</option>
+        <option value="70">70</option><option value="80">80</option><option value="90">90</option>
+        <option value="100">100</option>
+      </select>
+    </div>
+
+    <!-- 販促品2 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">カラダリケア会員研修資料</div>
+        <div class="product-price">¥150</div>
+      </div>
+      <select class="product-qty" id="pqty1" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="10">10</option><option value="20">20</option><option value="30">30</option>
+        <option value="40">40</option><option value="50">50</option><option value="60">60</option>
+        <option value="70">70</option><option value="80">80</option><option value="90">90</option>
+        <option value="100">100</option>
+      </select>
+    </div>
+
+    <!-- 販促品3 -->
+    <div class="product-item">
+      <div class="product-info">
+        <div class="product-name">ストーリーBOOK</div>
+        <div class="product-price">¥200</div>
+      </div>
+      <select class="product-qty" id="pqty2" onchange="updateTotal()">
+        <option value="0">0</option>
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="10">10</option><option value="20">20</option><option value="30">30</option>
+        <option value="40">40</option><option value="50">50</option><option value="60">60</option>
+        <option value="70">70</option><option value="80">80</option><option value="90">90</option>
+        <option value="100">100</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 合計（一番下に表示） -->
+  <div class="card">
+    <div class="total-bar" id="totalBar" style="margin:0;">
+      <div class="total-row">
+        <span>商品小計</span>
+        <span id="subtotalAmt">¥0</span>
+      </div>
+      <div class="total-row" id="promoRow" style="display:none;">
+        <span>販促品小計</span>
+        <span id="promoAmt">¥0</span>
+      </div>
+      <div class="total-row" id="shippingRow" style="display:none;">
+        <span>送料</span>
+        <span>¥890</span>
+      </div>
+      <div class="total-row grand">
+        <span>ご請求合計</span>
+        <span id="totalAmt">¥0</span>
+      </div>
+    </div>
+    <div class="error-msg" id="err-product" style="margin-top:8px;"></div>
+  </div>
+
+  <div class="btn-area">
+    <button class="btn btn-primary" onclick="goPage3()">次へ：お支払い方法　→</button>
+    <button class="btn btn-secondary" onclick="goPage(1)">← 戻る</button>
+  </div>
+</div>
+
+<!-- ============ PAGE 3: 決済方法 ============ -->
+<div class="page" id="page3">
+  <div class="card">
+    <div class="card-title">💳 お支払い方法</div>
+
+    <div class="payment-option" id="pay-credit" onclick="selectPayment('credit')">
+      <input type="radio" name="payment" value="credit" />
+      <div class="payment-title">💳 クレジットカード</div>
+      <div class="payment-desc">クレジットカードでお支払い</div>
+    </div>
+
+    <!-- クレジットカードの種類（クレジットカード選択時のみ表示） -->
+    <div id="creditDetail" style="display:none; margin:-4px 0 14px;">
+      <label class="card-type-option" for="cardType-registered">
+        <input type="checkbox" id="cardType-registered" onchange="selectCardType('registered')" />
+        登録済のクレジットカード
+      </label>
+      <label class="card-type-option" for="cardType-once">
+        <input type="checkbox" id="cardType-once" onchange="selectCardType('once')" />
+        今回のみ使用するカード
+      </label>
+      <div class="error-msg" id="err-cardType" style="margin-top:0;"></div>
+      <div id="cardRegNoForm" style="display:none; margin-top:10px;">
+        <label>登録番号（数字9桁） <span class="req">*</span></label>
+        <input type="text" id="cardRegNo" inputmode="numeric" maxlength="9" placeholder="例：123456789" />
+        <div class="error-msg" id="err-cardRegNo"></div>
+      </div>
+    </div>
+
+    <div class="payment-option" id="pay-bank" onclick="selectPayment('bank')">
+      <input type="radio" name="payment" value="bank" />
+      <div class="payment-title">🏦 銀行振込</div>
+      <div class="payment-desc">ご注文後、振込先をご案内します</div>
+    </div>
+
+    <div class="payment-option" id="pay-np" onclick="selectPayment('np')">
+      <input type="radio" name="payment" value="np" />
+      <div class="payment-title">🏪 NP後払い</div>
+      <div class="payment-desc">PayPayなど、コンビニ・銀行・郵便局でお支払い</div>
+      <div class="warning-box">
+        ⚠️ NP後払いは購入金額の上限が <strong>60,000円</strong> です。<br>
+        また、株式会社ネットプロテクションズの審査があり、審査結果によっては他の決済方法をお願いする場合があります。
+      </div>
+    </div>
+
+    <div class="error-msg" id="err-payment"></div>
+    <div id="np-limit-warning" style="display:none;" class="warning-box" style="margin-top:8px;">
+      ⛔ NP後払いは60,000円を超えるご注文には対応しておりません。クレジットカードまたは銀行振込をご選択ください。
+    </div>
+  </div>
+
+  <div class="btn-area">
+    <button class="btn btn-primary" onclick="goPage4()">次へ：お届け先　→</button>
+    <button class="btn btn-secondary" onclick="goPage(2)">← 戻る</button>
+  </div>
+</div>
+
+<!-- ============ PAGE 4: 届け先 ============ -->
+<div class="page" id="page4">
+  <div class="card">
+    <div class="card-title">📦 お届け先</div>
+
+    <div class="address-option selected" id="addr-registered" onclick="selectAddress('registered')">
+      <input type="radio" name="address" value="registered" checked />
+      <div class="payment-title">🏠 登録住所へ届ける</div>
+      <div class="payment-desc">会員情報に登録されている住所へお届け</div>
+    </div>
+
+    <div class="address-option" id="addr-other" onclick="selectAddress('other')">
+      <input type="radio" name="address" value="other" />
+      <div class="payment-title">📬 別送先へ届ける</div>
+      <div class="payment-desc">異なる住所を指定する</div>
+    </div>
+
+    <!-- 別送先フォーム -->
+    <div id="otherAddressForm" style="display:none; margin-top:14px;">
+      <!-- 欄の id・郵便番号の欄は新規会員登録アプリ（参考_新規会員登録_index.html）と同じ -->
+      <div class="field-group">
+        <label>郵便番号 <span class="req">*</span></label>
+        <input type="tel" id="sZip" inputmode="numeric" maxlength="8" placeholder="例）1234567（ハイフンなし）" />
+        <div class="error-msg" id="err-sZip"></div>
+      </div>
+      <div class="field-group">
+        <label>住所（都道府県・市区町村・町名） <span class="req">*</span></label>
+        <input type="text" id="sAddr1" placeholder="郵便番号から自動入力されます" />
+        <div class="error-msg" id="err-sAddr1"></div>
+      </div>
+      <div class="field-group">
+        <label>番地 <span class="req">*</span></label>
+        <input type="text" id="sAddr2" placeholder="例：1-2-3" />
+        <div class="error-msg" id="err-sAddr2"></div>
+      </div>
+      <div class="field-group">
+        <label>マンション名・号室</label>
+        <input type="text" id="sAddr3" placeholder="例：○○マンション 301号室" />
+      </div>
+      <div class="field-group">
+        <label>届け先お名前 <span class="req">*</span></label>
+        <input type="text" id="sName" placeholder="例：鈴木 花子" />
+        <div class="error-msg" id="err-sName"></div>
+      </div>
+      <div class="field-group">
+        <label>電話番号 <span class="req">*</span></label>
+        <input type="tel" id="sTel" placeholder="例：090-1234-5678" />
+        <div class="error-msg" id="err-sTel"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新規会員登録アプリ（参考_新規会員登録_index.html）の select をそのまま使う。value は GAS の DELIVERY_TIMES と同じ -->
+  <div class="card">
+    <div class="card-title">🕒 配達希望時間帯</div>
+    <select id="deliveryTime">
+      <option value="指定しない">指定しない</option>
+      <option value="午前中（8:00～12:00）">午前中（8:00 ～ 12:00）</option>
+      <option value="14:00～16:00">14:00 ～ 16:00</option>
+      <option value="16:00～18:00">16:00 ～ 18:00</option>
+      <option value="18:00～20:00">18:00 ～ 20:00</option>
+      <option value="19:00～21:00">19:00 ～ 21:00</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📝 特記事項</div>
+    <textarea id="remarks" placeholder="ご要望・特記事項があればご記入ください（任意）"></textarea>
+  </div>
+
+  <div class="btn-area">
+    <button class="btn btn-primary" onclick="goPage5()">確認画面へ　→</button>
+    <button class="btn btn-secondary" onclick="goPage(3)">← 戻る</button>
+  </div>
+</div>
+
+<!-- ============ PAGE 5: 確認画面 ============ -->
+<div class="page" id="page5">
+  <div class="card">
+    <div class="card-title">✅ ご注文内容の確認</div>
+
+    <div class="confirm-section">
+      <div class="confirm-label">会員番号</div>
+      <div class="confirm-value" id="conf-memberNo"></div>
+    </div>
+    <div class="confirm-section">
+      <div class="confirm-label">お名前</div>
+      <div class="confirm-value" id="conf-memberName"></div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #eee;margin:12px 0;">
+
+    <div class="confirm-section">
+      <div class="confirm-label">ご注文商品</div>
+      <div id="conf-products"></div>
+    </div>
+
+    <div id="conf-promoitems-wrap" style="display:none;">
+      <hr style="border:none;border-top:1px solid #eee;margin:12px 0;">
+      <div class="confirm-section">
+        <div class="confirm-label">販促品</div>
+        <div id="conf-promoitems"></div>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #eee;margin:12px 0;">
+
+    <div class="confirm-section">
+      <div class="confirm-label">お支払い方法</div>
+      <div class="confirm-value" id="conf-payment"></div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #eee;margin:12px 0;">
+
+    <div class="confirm-section">
+      <div class="confirm-label">お届け先</div>
+      <div class="confirm-value" id="conf-address"></div>
+    </div>
+
+    <div class="confirm-section">
+      <div class="confirm-label">配達希望時間帯</div>
+      <div class="confirm-value" id="conf-deliveryTime"></div>
+    </div>
+
+    <div id="conf-remarks-wrap" style="display:none;">
+      <hr style="border:none;border-top:1px solid #eee;margin:12px 0;">
+      <div class="confirm-section">
+        <div class="confirm-label">特記事項</div>
+        <div class="confirm-value" id="conf-remarks"></div>
+      </div>
+    </div>
+
+    <hr style="border:none;border-top:1px solid #eee;margin:12px 0;">
+
+    <div style="margin-top:8px;">
+      <div class="confirm-row">
+        <span>商品小計</span>
+        <span id="conf-subtotal"></span>
+      </div>
+      <div class="confirm-row" id="conf-promo-row" style="display:none;">
+        <span>販促品小計</span>
+        <span id="conf-promo"></span>
+      </div>
+      <div class="confirm-row" id="conf-shipping-row" style="display:none;">
+        <span>送料</span>
+        <span>¥890</span>
+      </div>
+      <div class="confirm-row" style="font-weight:bold;color:var(--dark-green);font-size:18px;padding:12px 0;">
+        <span>ご請求合計</span>
+        <span id="conf-total"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-area">
+    <button class="btn btn-confirm" onclick="submitOrder()">✅ 注文を確定する</button>
+    <button class="btn btn-secondary" onclick="goPage(4)">← 内容を修正する</button>
+  </div>
+</div>
+
+<!-- ============ PAGE 6: 送信中 ============ -->
+<div class="page" id="page6">
+  <div class="loading">
+    <div class="spinner"></div>
+    <div>ご注文を送信中です。<br>しばらくお待ちください...</div>
+  </div>
+</div>
+
+<!-- ============ PAGE 7: 完了 ============ -->
+<div class="page" id="page7">
+  <div class="complete-icon">🎉</div>
+  <div class="complete-title">ご注文ありがとうございます！</div>
+  <div class="complete-desc" id="completeDesc">
+    ご注文を受け付けました。<br>
+    LINEに注文確認メッセージをお送りします。
+  </div>
+
+  <div id="bankInfoDisplay" style="display:none;">
+    <div class="card">
+      <div class="card-title">🏦 お振込先のご案内</div>
+      <div class="bank-info">
+        <h4>◆ ゆうちょ銀行からのお振込</h4>
+        記号：10050　番号：7258141<br>
+        名義：ニッシンショウジ(カ
+        <br><br>
+        <h4>◆ ゆうちょ銀行以外の金融機関からのお振込</h4>
+        ゆうちょ銀行　支店：ゼロゼロハチ<br>
+        普通　口座番号：725814<br>
+        名義：ニッシンショウジ(カ
+        <br><br>
+        <strong>※ 振込手数料はご本人様のご負担となります。</strong><br>
+        ※ 振込後に発行される「利用明細」をLINEから写真でお送りください。<br>
+        ※ 送金依頼人入力時に <strong>「会員番号」</strong> を名前の前にご入力ください。
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// 設定（デプロイ後に書き換えてください）
+// ================================================================
+// 新しい都度注文（v2）。今の画面（line-order-form/ 直下）・今の GAS とは別。
+// テスト用 LIFF のエンドポイント URL は PAGE_URL + '?env=test'、本番 LIFF は切り替えの日に PAGE_URL へ向ける。
+const PAGE_URL      = 'https://ayamada-create.github.io/line-order-form/liff-tsudo-v2/';
+const LIFF_ID_PROD  = '2010475932-1iD1eu6x';   // 今の本番 LIFF（切り替えの日に、エンドポイント URL をこの画面に変える）
+const LIFF_ID_TEST  = '2010475932-aIcNZVT6';   // テスト用 LIFF「都度注文v2テスト」の ID
+const GAS_URL       = 'https://script.google.com/macros/s/AKfycbwm_6rqRVWiP2LR1g-4stwptvNIGPR324QWhloqcePNmBLem2TPqPWqi7oY2Gca7vuH/exec';  // 新しい GAS「都度注文v2」のデプロイ URL（バージョン1）
+const API_SECRET    = '9c85f8c87a8f9883c3ab5d21ecb1d24c8d166cbd502934fd';                      // v2 用の合言葉。新しい GAS の ORDER_API_SECRET と同じ値（山田さんが公開用の写しにだけ入れる。~/work には書かない）
+const IS_TEST       = new URLSearchParams(location.search).get('env') === 'test';
+const LIFF_ID       = IS_TEST ? LIFF_ID_TEST : LIFF_ID_PROD;
+
+// ================================================================
+// 商品マスター
+// ================================================================
+const PRODUCTS = [
+  { name: 'カラダリケア',              price: 13930 },
+  { name: 'カンカカプセル 1セット(2袋)', price: 13930 },
+  { name: 'カンカカプセル 単品',        price:  7500 },
+  { name: 'リッチジェル',               price: 13930 },
+];
+const PROMOS = [
+  { name: '会員登録申請書',          price: 100 },
+  { name: 'カラダリケア会員研修資料', price: 150 },
+  { name: 'ストーリーBOOK',          price: 200 },
+];
+const SHIPPING_FEE   = 890;
+const FREE_SHIP_MIN  = 20000;  // 商品小計が¥20,000以上で送料無料（販促品のみ注文は送料あり）
+const NP_LIMIT       = 60000;
+const PAYMENT_LABELS = { credit: 'クレジットカード', bank: '銀行振込', np: 'NP後払い' };
+const CARD_TYPE_LABELS = { registered: '登録済のクレジットカード', once: '今回のみ使用するカード' };
+
+// ================================================================
+// 状態
+// ================================================================
+let state = {
+  lineUserId: '',
+  lineDisplayName: '',
+  memberNo: '',
+  memberName: '',
+  quantities: [0,0,0,0],
+  promoQtys: [0,0,0],
+  subtotal: 0,
+  promoSubtotal: 0,
+  shipping: 0,
+  total: 0,
+  payment: '',
+  cardType: '',
+  cardRegNo: '',
+  addressType: 'registered',
+  altZip: '', altAddress: '', altStreet: '', altBuilding: '', altName: '', altPhone: '',
+  deliveryTime: '指定しない',
+  remarks: '',
+};
+
+// ================================================================
+// LIFF初期化
+// ================================================================
+document.addEventListener('DOMContentLoaded', async () => {
+  // 別送先：数字のみ入力・郵便番号→住所（新規会員登録アプリと同じ付け方）
+  $('sZip').addEventListener('input', e => { e.target.value = toHalf(e.target.value).replace(/[^0-9]/g, ''); });
+  $('sZip').addEventListener('input', () => lookupZip('sZip', 'sAddr1', 'sAddr2'));
+
+  // テストのときは、画面の上に【テスト】と出す（お客さまの画面と見分けるため）
+  if (IS_TEST) {
+    const header = document.querySelector('.app-header');
+    header.textContent = '🛒 ご注文フォーム【テスト】';
+    header.style.background = '#ff6b00';
+  }
+
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) {
+      // ログイン後にこの画面の固定URLへ戻るよう明示（パラメータはテストの印だけ）
+      liff.login({ redirectUri: PAGE_URL + (IS_TEST ? '?env=test' : '') });
+      return;
+    }
+    const profile = await liff.getProfile();
+    state.lineUserId = profile.userId;
+    state.lineDisplayName = profile.displayName || '';
+    // 画面には分かりにくいIDではなく、LINEの表示名を出して本人確認しやすくする
+    document.getElementById('lineIdDisplay').value = profile.displayName || profile.userId;
+  } catch(e) {
+    console.error('LIFF init error:', e);
+    document.getElementById('lineIdDisplay').value = '取得失敗（ブラウザ確認中）';
+  }
+  updateTotal();
+});
+
+// ================================================================
+// ページ管理
+// ================================================================
+const TOTAL_PAGES = 5;
+const STEP_LABELS = [
+  'STEP 1 / 5 ： 注文者の情報',
+  'STEP 2 / 5 ： 商品選択',
+  'STEP 3 / 5 ： お支払い方法',
+  'STEP 4 / 5 ： お届け先・特記事項',
+  'STEP 5 / 5 ： ご注文内容の確認',
+];
+
+function goPage(n) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page' + n).classList.add('active');
+  window.scrollTo(0, 0);
+  const stepIdx = n - 1;
+  // ステップUI更新（page6,7は非表示）
+  document.getElementById('stepIndicator').style.display = (n > 5) ? 'none' : 'flex';
+  document.getElementById('stepLabel').style.display     = (n > 5) ? 'none' : 'block';
+  if (n <= 5) {
+    document.getElementById('stepLabel').textContent = STEP_LABELS[stepIdx];
+    for (let i = 0; i < TOTAL_PAGES; i++) {
+      const dot = document.getElementById('dot' + i);
+      dot.className = 'step-dot';
+      if (i < stepIdx) dot.classList.add('done');
+      else if (i === stepIdx) dot.classList.add('active');
+    }
+  }
+}
+
+// ================================================================
+// PAGE1 → PAGE2
+// ================================================================
+function goPage2() {
+  let ok = true;
+  document.getElementById('err-memberNo').textContent   = '';
+  document.getElementById('err-memberName').textContent = '';
+
+  const no   = document.getElementById('memberNo').value.trim();
+  const name = document.getElementById('memberName').value.trim();
+
+  if (!no) {
+    document.getElementById('err-memberNo').textContent = '会員番号を入力してください';
+    ok = false;
+  }
+  if (!name) {
+    document.getElementById('err-memberName').textContent = 'お名前を入力してください';
+    ok = false;
+  }
+  if (!ok) return;
+
+  state.memberNo   = no;
+  state.memberName = name;
+  goPage(2);
+}
+
+// ================================================================
+// 合計計算
+// ================================================================
+function updateTotal() {
+  // 商品数量
+  const qtys = [
+    parseInt(document.getElementById('qty0').value),
+    parseInt(document.getElementById('qty1').value),
+    parseInt(document.getElementById('qty2').value),
+    parseInt(document.getElementById('qty3').value),
+  ];
+  state.quantities = qtys;
+
+  // 販促品数量
+  const pqtys = [
+    parseInt(document.getElementById('pqty0').value),
+    parseInt(document.getElementById('pqty1').value),
+    parseInt(document.getElementById('pqty2').value),
+  ];
+  state.promoQtys = pqtys;
+
+  // 商品小計（送料判定に使用）
+  const subtotal = PRODUCTS.reduce((s, p, i) => s + p.price * qtys[i], 0);
+  // 販促品小計
+  const promoSubtotal = PROMOS.reduce((s, p, i) => s + p.price * pqtys[i], 0);
+  // 送料：商品小計が¥20,000未満 OR 販促品のみの注文 → ¥890追加
+  const hasOrder = subtotal > 0 || promoSubtotal > 0;
+  const shipping = hasOrder && subtotal < FREE_SHIP_MIN ? SHIPPING_FEE : 0;
+  const total    = subtotal + shipping + promoSubtotal;
+
+  state.subtotal      = subtotal;
+  state.promoSubtotal = promoSubtotal;
+  state.shipping      = shipping;
+  state.total         = total;
+
+  document.getElementById('subtotalAmt').textContent = '¥' + subtotal.toLocaleString();
+  document.getElementById('totalAmt').textContent    = '¥' + total.toLocaleString();
+
+  const shRow = document.getElementById('shippingRow');
+  shRow.style.display = shipping > 0 ? 'flex' : 'none';
+
+  const prRow = document.getElementById('promoRow');
+  document.getElementById('promoAmt').textContent = '¥' + promoSubtotal.toLocaleString();
+  prRow.style.display = promoSubtotal > 0 ? 'flex' : 'none';
+
+  // NP後払い上限チェック
+  checkNpLimit();
+}
+
+// ================================================================
+// PAGE2 → PAGE3
+// ================================================================
+function goPage3() {
+  document.getElementById('err-product').textContent = '';
+  if (state.total === 0) {
+    document.getElementById('err-product').textContent = '商品を1点以上お選びください';
+    return;
+  }
+  goPage(3);
+}
+
+// ================================================================
+// 決済方法選択
+// ================================================================
+function selectPayment(type) {
+  state.payment = type;
+  ['credit','bank','np'].forEach(t => {
+    document.getElementById('pay-' + t).classList.toggle('selected', t === type);
+  });
+  document.getElementById('creditDetail').style.display = type === 'credit' ? 'block' : 'none';
+  checkNpLimit();
+}
+
+// クレジットカードの種類（どちらか1つだけ選べるチェックボックス）
+function selectCardType(type) {
+  const checked = document.getElementById('cardType-' + type).checked;
+  state.cardType = checked ? type : '';
+  ['registered','once'].forEach(t => {
+    if (t !== type) document.getElementById('cardType-' + t).checked = false;
+  });
+  document.getElementById('cardRegNoForm').style.display = state.cardType === 'once' ? 'block' : 'none';
+}
+
+function checkNpLimit() {
+  const warn = document.getElementById('np-limit-warning');
+  if (state.payment === 'np' && state.total > NP_LIMIT) {
+    warn.style.display = 'block';
+  } else {
+    warn.style.display = 'none';
+  }
+}
+
+// ================================================================
+// PAGE3 → PAGE4
+// ================================================================
+function goPage4() {
+  document.getElementById('err-payment').textContent = '';
+  if (!state.payment) {
+    document.getElementById('err-payment').textContent = 'お支払い方法を選択してください';
+    return;
+  }
+  if (state.payment === 'np' && state.total > NP_LIMIT) {
+    document.getElementById('err-payment').textContent =
+      'NP後払いは60,000円を超えるご注文には対応しておりません。他の決済方法をご選択ください。';
+    return;
+  }
+  document.getElementById('err-cardType').textContent  = '';
+  document.getElementById('err-cardRegNo').textContent = '';
+  state.cardRegNo = '';
+  if (state.payment === 'credit') {
+    if (!state.cardType) {
+      document.getElementById('err-cardType').textContent = 'カードの種類を選択してください';
+      return;
+    }
+    if (state.cardType === 'once') {
+      // 全角数字は半角に直してから確かめる
+      const regNo = document.getElementById('cardRegNo').value.trim()
+        .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+      if (!/^[0-9]{9}$/.test(regNo)) {
+        document.getElementById('err-cardRegNo').textContent = '登録番号は数字9桁で入力してください';
+        return;
+      }
+      state.cardRegNo = regNo;
+    }
+  }
+  goPage(4);
+}
+
+// ================================================================
+// 届け先選択
+// ================================================================
+function selectAddress(type) {
+  state.addressType = type;
+  document.getElementById('addr-registered').classList.toggle('selected', type === 'registered');
+  document.getElementById('addr-other').classList.toggle('selected', type === 'other');
+  document.getElementById('otherAddressForm').style.display = type === 'other' ? 'block' : 'none';
+}
+
+// ================================================================
+// 郵便番号→住所（新規会員登録アプリ 参考_新規会員登録_index.html から写した部品）
+// lookupZip・$・toHalf はそのまま。setErr・clearErr だけ、この画面のエラー欄（id="err-○○"）に合わせた
+// ================================================================
+const $ = (id) => document.getElementById(id);
+function toHalf(s) { return s.replace(/[０-９－ー]/g, c => c === '－' || c === 'ー' ? '-' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); }
+function setErr(key, msg) {
+  const e = $('err-' + key); if (e) e.textContent = msg;
+}
+function clearErr(key) {
+  const e = $('err-' + key); if (e) e.textContent = '';
+}
+
+/* ---------- 郵便番号検索（zipcloud / JSONP） ---------- */
+let zipSeq = 0;
+function lookupZip(zipId, addrId, focusId) {
+  const z = $(zipId).value.replace(/[^0-9]/g, '');
+  if (z.length !== 7) return;
+  const cb = '__zipcb' + (++zipSeq);
+  window[cb] = (res) => {
+    delete window[cb];
+    if (res && res.results && res.results[0]) {
+      const r = res.results[0];
+      $(addrId).value = r.address1 + r.address2 + r.address3;
+      clearErr(addrId); clearErr(zipId);
+      $(focusId).focus();
+    } else {
+      setErr(zipId, '該当する住所が見つかりませんでした。住所を直接ご入力ください。');
+    }
+  };
+  const sc = document.createElement('script');
+  sc.src = `https://zipcloud.ibsnet.co.jp/api/search?zipcode=${z}&callback=${cb}`;
+  sc.onerror = () => { delete window[cb]; };
+  document.body.appendChild(sc);
+  setTimeout(() => sc.remove(), 10000);
+}
+
+// ================================================================
+// PAGE4 → PAGE5（確認画面）
+// ================================================================
+function goPage5() {
+  // 別送先バリデーション
+  const errs = ['sZip','sAddr1','sAddr2','sName','sTel'];
+  errs.forEach(id => document.getElementById('err-' + id).textContent = '');
+  let ok = true;
+
+  if (state.addressType === 'other') {
+    const zip    = document.getElementById('sZip').value.trim();
+    const addr   = document.getElementById('sAddr1').value.trim();
+    const street = document.getElementById('sAddr2').value.trim();
+    const aname  = document.getElementById('sName').value.trim();
+    const phone  = document.getElementById('sTel').value.trim();
+
+    if (!/^\d{7}$/.test(zip)) { document.getElementById('err-sZip').textContent = '郵便番号は7桁の数字で入力してください'; ok = false; }
+    if (!addr)   { document.getElementById('err-sAddr1').textContent = '住所を入力してください'; ok = false; }
+    if (!street) { document.getElementById('err-sAddr2').textContent = '番地を入力してください'; ok = false; }
+    if (!aname)  { document.getElementById('err-sName').textContent  = 'お名前を入力してください'; ok = false; }
+    if (!phone)  { document.getElementById('err-sTel').textContent   = '電話番号を入力してください'; ok = false; }
+
+    if (!ok) return;
+    state.altZip      = zip;
+    state.altAddress  = addr;
+    state.altStreet   = street;
+    state.altBuilding = document.getElementById('sAddr3').value.trim();
+    state.altName     = aname;
+    state.altPhone    = phone;
+  }
+  state.deliveryTime = document.getElementById('deliveryTime').value;
+  state.remarks = document.getElementById('remarks').value.trim();
+
+  buildConfirmPage();
+  goPage(5);
+}
+
+// ================================================================
+// 確認画面構築
+// ================================================================
+function buildConfirmPage() {
+  document.getElementById('conf-memberNo').textContent   = state.memberNo;
+  document.getElementById('conf-memberName').textContent = state.memberName;
+
+  // 商品リスト
+  let prodHtml = '';
+  PRODUCTS.forEach((p, i) => {
+    if (state.quantities[i] > 0) {
+      prodHtml += `<div class="confirm-row">
+        <span>${p.name}×${state.quantities[i]}</span>
+        <span>¥${(p.price * state.quantities[i]).toLocaleString()}</span>
+      </div>`;
+    }
+  });
+  document.getElementById('conf-products').innerHTML = prodHtml;
+
+  document.getElementById('conf-subtotal').textContent = '¥' + state.subtotal.toLocaleString();
+  document.getElementById('conf-total').textContent    = '¥' + state.total.toLocaleString();
+  const shRow = document.getElementById('conf-shipping-row');
+  shRow.style.display = state.shipping > 0 ? 'flex' : 'none';
+
+  // 販促品
+  const prRow = document.getElementById('conf-promo-row');
+  document.getElementById('conf-promo').textContent = '¥' + state.promoSubtotal.toLocaleString();
+  prRow.style.display = state.promoSubtotal > 0 ? 'flex' : 'none';
+
+  const pWrap = document.getElementById('conf-promoitems-wrap');
+  let promoHtml = '';
+  PROMOS.forEach((p, i) => {
+    if (state.promoQtys[i] > 0) {
+      promoHtml += `<div class="confirm-row">
+        <span>${p.name}×${state.promoQtys[i]}</span>
+        <span>¥${(p.price * state.promoQtys[i]).toLocaleString()}</span>
+      </div>`;
+    }
+  });
+  if (promoHtml) {
+    pWrap.style.display = 'block';
+    document.getElementById('conf-promoitems').innerHTML = promoHtml;
+  } else {
+    pWrap.style.display = 'none';
+  }
+
+  let paymentText = PAYMENT_LABELS[state.payment];
+  if (state.payment === 'credit') {
+    paymentText += '（' + CARD_TYPE_LABELS[state.cardType] +
+      (state.cardType === 'once' ? '／登録番号 ' + state.cardRegNo : '') + '）';
+  }
+  document.getElementById('conf-payment').textContent = paymentText;
+
+  // 届け先
+  if (state.addressType === 'registered') {
+    document.getElementById('conf-address').textContent = '登録住所へお届け';
+  } else {
+    document.getElementById('conf-address').innerHTML =
+      `〒${state.altZip}<br>${state.altAddress}${state.altStreet}<br>` +
+      (state.altBuilding ? state.altBuilding + '<br>' : '') +
+      `${state.altName}　${state.altPhone}`;
+  }
+  document.getElementById('conf-deliveryTime').textContent = state.deliveryTime;
+
+  // 特記事項
+  const rWrap = document.getElementById('conf-remarks-wrap');
+  if (state.remarks) {
+    rWrap.style.display = 'block';
+    document.getElementById('conf-remarks').textContent = state.remarks;
+  } else {
+    rWrap.style.display = 'none';
+  }
+}
+
+// ================================================================
+// 注文送信
+// ================================================================
+async function submitOrder() {
+  goPage(6); // ローディング表示
+
+  const orderData = {
+    apiSecret:       API_SECRET,
+    lineUserId:      state.lineUserId,
+    lineDisplayName: state.lineDisplayName,
+    memberNo:        state.memberNo,
+    memberName:   state.memberName,
+    products:     PRODUCTS.map((p, i) => ({
+      name: p.name, price: p.price, qty: state.quantities[i],
+      subtotal: p.price * state.quantities[i]
+    })).filter(p => p.qty > 0),
+    promos:       PROMOS.map((p, i) => ({
+      name: p.name, price: p.price, qty: state.promoQtys[i],
+      subtotal: p.price * state.promoQtys[i]
+    })).filter(p => p.qty > 0),
+    subtotal:     state.subtotal,
+    promoSubtotal: state.promoSubtotal,
+    shipping:     state.shipping,
+    total:        state.total,
+    payment:      state.payment,
+    paymentLabel: PAYMENT_LABELS[state.payment],
+    cardType:      state.payment === 'credit' ? state.cardType : '',
+    cardTypeLabel: state.payment === 'credit' ? CARD_TYPE_LABELS[state.cardType] : '',
+    cardRegNo:     state.payment === 'credit' && state.cardType === 'once' ? state.cardRegNo : '',
+    addressType:  state.addressType,
+    altZip:       state.altZip,
+    altAddress:   state.altAddress,
+    altStreet:    state.altStreet,
+    altBuilding:  state.altBuilding,
+    altName:      state.altName,
+    altPhone:     state.altPhone,
+    deliveryTime: state.deliveryTime,
+    remarks:      state.remarks,
+    orderDate:    new Date().toLocaleString('ja-JP'),
+    isTest:       IS_TEST,
+  };
+
+  // 送り先・合言葉を入れ忘れたまま公開したときは、送らずに止める
+  if (!GAS_URL || !API_SECRET) {
+    alert('送信先が設定されていません。注文センターへご連絡ください。');
+    goPage(5);
+    return;
+  }
+
+     // 【2026-09-29 変更】スマホのLINE内ブラウザではfetchが止められるため、
+     // 確実に届く「ページとして送信する」方式に変更。送信後はGASが受付完了画面を表示する。
+     const form = document.createElement('form');
+     form.method = 'POST';
+     form.action = GAS_URL;
+     form.acceptCharset = 'UTF-8';
+     const input = document.createElement('input');
+     input.type  = 'hidden';
+     input.name  = 'payload';
+     input.value = JSON.stringify(orderData);
+     form.appendChild(input);
+     document.body.appendChild(form);
+     form.submit();
+}
+</script>
+</body>
+</html>
