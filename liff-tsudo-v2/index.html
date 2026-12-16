@@ -504,8 +504,8 @@
       </label>
       <div class="error-msg" id="err-cardType" style="margin-top:0;"></div>
       <div id="cardRegNoForm" style="display:none; margin-top:10px;">
-        <label>登録番号（数字9桁） <span class="req">*</span></label>
-        <input type="text" id="cardRegNo" inputmode="numeric" maxlength="9" placeholder="例：123456789" />
+        <label>登録番号（数字8桁） <span class="req">*</span></label>
+        <input type="text" id="cardRegNo" inputmode="numeric" maxlength="8" placeholder="例：12345678" />
         <div class="error-msg" id="err-cardRegNo"></div>
       </div>
     </div>
@@ -1002,8 +1002,8 @@ function goPage4() {
       // 全角数字は半角に直してから確かめる
       const regNo = document.getElementById('cardRegNo').value.trim()
         .replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-      if (!/^[0-9]{9}$/.test(regNo)) {
-        document.getElementById('err-cardRegNo').textContent = '登録番号は数字9桁で入力してください';
+      if (!/^[0-9]{8}$/.test(regNo)) {
+        document.getElementById('err-cardRegNo').textContent = '登録番号は数字8桁で入力してください';
         return;
       }
       state.cardRegNo = regNo;
